@@ -1,0 +1,50 @@
+name: Daily Academic RSS Digest
+
+on:
+  schedule:
+    # 台灣時間 (UTC+8) 每天 09:00 與 21:00 執行
+    - cron: "0 1,13 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  run-digest:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run Academic RSS Digest
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ZOTERO_RSS_URL: ${{ secrets.ZOTERO_RSS_URL }}
+          GEMINI_MODEL: ${{ secrets.GEMINI_MODEL }}
+        run: python main.py
+
+      - name: Commit updated seen_papers.json
+        run: |
+          if [ -n "$(git status --porcelain seen_papers.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add seen_papers.json
+            git commit -m "chore: update seen_papers.json [skip ci]"
+            git push
+          else
+            echo "No changes in seen_papers.json, skipping commit."
+          fi
